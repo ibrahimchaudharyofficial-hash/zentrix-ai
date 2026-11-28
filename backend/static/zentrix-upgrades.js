@@ -318,7 +318,7 @@
     const goalTrack=make('div','zentrix-coach-track');const goalFill=make('span','');goalTrack.append(goalFill);
     const coachActions=make('div','photo-controls');
     const startPlan=make('button','primary','Start recommended practice ↗');startPlan.type='button';
-    const coachNote=make('p','subtle','Recommendations use your saved practice results on this device. They do not require an AI key or upload your study history.');
+    const coachNote=make('p','subtle','Recommendations use your 30 most recent saved practice attempts on this device. They do not require an AI key or upload your study history.');
     coachActions.append(startPlan);
     coach.append(coachHead,coachSummary,coachMeta,goalWrap,goalTrack,coachActions,coachNote);
     const weekly=make('div','zentrix-weekly');
@@ -341,15 +341,15 @@
       let historyCount=0;try{const h=JSON.parse(localStorage.getItem('zentrix_history')||'[]');historyCount=Array.isArray(h)?h.length:0;}catch{}
       stats.replaceChildren();
       [[fmt(total),'Practice attempts'],[accuracy+'%','Practice accuracy'],[fmt(v.exams.length),'Exams completed'],[examBest+'%','Best exam'],[fmt(historyCount),'Saved calculations']].forEach(([value,label])=>{const tile=make('div','zentrix-progress-stat');tile.append(make('strong','',value),make('span','',label));stats.append(tile);});
-      const localDateKey=date=>{const d=new Date(date);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+      const localDateKey=date=>{const d=date instanceof Date?date:new Date(date);if(!Number.isFinite(d.getTime()))return '';return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
       const todayKey=localDateKey(new Date()),todayCount=v.practice.filter(x=>x.date&&localDateKey(x.date)===todayKey).length;
       const goal=v.goal||5;goalSelect.value=String(goal);goalFill.style.width=Math.min(100,todayCount/goal*100)+'%';
       const activeDays=new Set(v.practice.filter(x=>x.date).map(x=>localDateKey(x.date)));
       let streak=0,dayCursor=new Date();dayCursor.setHours(0,0,0,0);
       if(!activeDays.has(localDateKey(dayCursor))){dayCursor.setDate(dayCursor.getDate()-1);}
       while(activeDays.has(localDateKey(dayCursor))&&streak<365){streak++;dayCursor.setDate(dayCursor.getDate()-1);}
-      const topicStats={};v.practice.forEach(x=>{const k=String(x.topic||'mixed').toLowerCase();topicStats[k]??={total:0,correct:0};topicStats[k].total++;if(x.correct)topicStats[k].correct++;});
-      const eligible=Object.entries(topicStats).filter(([,d])=>d.total>=2).sort((a,b)=>(a[1].correct/a[1].total)-(b[1].correct/b[1].total));
+      const topicStats={};const recentPractice=v.practice.slice(-30);recentPractice.forEach(x=>{const k=String(x.topic||'mixed').toLowerCase();topicStats[k]??={total:0,correct:0};topicStats[k].total++;if(x.correct)topicStats[k].correct++;});
+      const eligible=Object.entries(topicStats).filter(([,d])=>d.total>=2).sort((a,b)=>(a[1].correct/a[1].total)-(b[1].correct/b[1].total)||b[1].total-a[1].total);
       const weak=eligible[0],focus=weak?weak[0]:'mixed',focusAccuracy=weak?Math.round(weak[1].correct/weak[1].total*100):null;
       const level=focusAccuracy===null?'medium':focusAccuracy<50?'easy':focusAccuracy<80?'medium':'hard';
       const topicLabel=focus==='mixed'?'Mixed practice':focus.charAt(0).toUpperCase()+focus.slice(1);
@@ -362,7 +362,7 @@
       startPlan.dataset.topic=focus;startPlan.dataset.level=level;
       weekly.replaceChildren(make('h3','','Last 7 days'));
       const today=new Date();const days=[];
-      for(let back=6;back>=0;back--){const d=new Date(today);d.setHours(0,0,0,0);d.setDate(d.getDate()-back);const iso=d.toISOString().slice(0,10);const rows=v.practice.filter(x=>(x.date||'').slice(0,10)===iso);days.push({label:d.toLocaleDateString(undefined,{weekday:'short'}),count:rows.length,correct:rows.filter(x=>x.correct).length});}
+      for(let back=6;back>=0;back--){const d=new Date(today);d.setHours(0,0,0,0);d.setDate(d.getDate()-back);const iso=localDateKey(d);const rows=v.practice.filter(x=>x.date&&localDateKey(x.date)===iso);days.push({label:d.toLocaleDateString(undefined,{weekday:'short'}),count:rows.length,correct:rows.filter(x=>x.correct).length});}
       const max=Math.max(1,...days.map(x=>x.count));
       const bars=make('div','zentrix-week-bars');
       days.forEach(d=>{const col=make('div','zentrix-week-day');const bar=make('div','zentrix-week-bar');bar.style.height=Math.max(4,d.count/max*76)+'px';bar.title=d.count+' attempts · '+d.correct+' correct';const count=make('small','',String(d.count));const label=make('span','',d.label);col.append(count,bar,label);bars.append(col);});
